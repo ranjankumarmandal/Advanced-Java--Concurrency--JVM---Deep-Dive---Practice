@@ -1,0 +1,392 @@
+AtomicLongArray - Short Notes
+
+What is AtomicLongArray?
+- Thread-safe array of long values
+- Provides atomic operations on individual array elements
+- Each array element can be accessed and updated atomically
+- Part of java.util.concurrent.atomic package
+- Lock-free using CAS (Compare-And-Swap) mechanism
+- Array size is fixed at creation time
+- Similar to AtomicIntegerArray but for long values (64-bit integers)
+
+Key Methods:
+- get(int index) - read value at index
+- set(int index, long newValue) - set value at index
+- getAndSet(int index, long newValue) - return old value, set new
+- compareAndSet(int index, long expected, long newValue) - update if matches expected
+- lazySet(int index, long newValue) - set with delayed visibility
+- getAndIncrement(int index) - return old value, increment
+- incrementAndGet(int index) - increment, return new value
+- getAndDecrement(int index) - return old value, decrement
+- decrementAndGet(int index) - decrement, return new value
+- getAndAdd(int index, long delta) - return old value, add delta
+- addAndGet(int index, long delta) - add delta, return new value
+- getAndUpdate(int index, LongUnaryOperator) - apply function, return old
+- updateAndGet(int index, LongUnaryOperator) - apply function, return new
+- length() - return array length
+
+Why Use AtomicLongArray?
+- Atomic operations on array elements without synchronized
+- Lock-free algorithm using CAS
+- Better performance than synchronized blocks for array access
+- No thread blocking
+- Simple API for atomic array operations
+- Useful for shared arrays in concurrent algorithms
+- Supports atomic read-modify-write on individual elements
+- Handles 64-bit values (larger range than int)
+
+When to Use AtomicLongArray:
+- Shared arrays in multithreaded applications
+- When individual array elements need atomic access
+- Concurrent algorithms using arrays
+- Statistics collection per index
+- Shared state arrays
+- When you need atomic operations on array elements
+- When performance is critical and contention is moderate
+- When you need larger range than int (timestamps, sequence numbers)
+
+Benefits vs Synchronized Arrays:
+- No thread blocking/waiting
+- Lower overhead for individual element access
+- Better cache performance
+- Avoids deadlocks
+- Simpler code for atomic array operations
+- Non-blocking algorithm
+- Volatile semantics built-in for each element
+- Handles 64-bit values natively
+
+Limitations:
+- Only works on individual array elements
+- Not suitable for operations spanning multiple elements
+- CAS can fail under high contention (spin loops)
+- Not a replacement for all array synchronization needs
+- Array size fixed at creation
+- Only atomically updates individual elements, not the whole array
+- ABA problem can occur on individual elements
+- Slightly higher memory overhead than AtomicIntegerArray (64-bit vs 32-bit)
+
+When NOT to Use:
+- Operations involving multiple array elements
+- When you need to lock multiple indices together
+- When operations are not atomic by nature
+- When you need fairness guarantees
+- When you need dynamic array resizing
+- When you need bulk operations on entire array
+- When 32-bit range is sufficient (use AtomicIntegerArray instead)
+
+================================================================================
+PART 1: CORE CONCEPTS
+================================================================================
+
+CAS (Compare-And-Swap) for Array Elements:
+-------------------------------------------
+How CAS Works with Array Elements:
+1. Read current value at specific index
+2. Compare with expected value
+3. If matches, update to new value atomically at that index
+4. If doesn't match, operation fails (retry or handle)
+
+CAS Operation Flow:
+- CPU instruction: cmpxchg on x86 (64-bit variant for long)
+- Atomic: all three steps happen as one indivisible operation
+- Optimistic: assumes no contention, retries if conflict occurs
+- Operates on individual array elements independently
+
+CAS Pseudocode for Array Element:
+```
+boolean compareAndSet(int index, long expected, long newValue) {
+    if (array[index] == expected) {
+        array[index] = newValue;
+        return true;
+    }
+    return false;
+}
+```
+
+Array Element CAS Characteristics:
+- Compares long values at specific index
+- Each index operates independently
+- CAS on one index doesn't affect other indices
+- Can be used for per-element state management
+- Careful with ABA problem on individual elements
+- 64-bit operations (may require special handling on 32-bit JVMs)
+
+Memory Model & Visibility:
+--------------------------
+Happens-Before Relationship:
+- Atomic operations establish happens-before
+- Guarantees visibility across threads
+- No need for volatile separately
+
+Volatile Semantics:
+- AtomicLongArray has volatile-like semantics for each element
+- Element writes are immediately visible to other threads
+- Prevents reordering of operations
+- Underlying array elements are volatile
+
+Memory Barrier Effects:
+- StoreStore barrier before write to element
+- StoreLoad barrier after write to element
+- LoadLoad barrier before read from element
+- LoadStore barrier after read from element
+
+Visibility Guarantees:
+- get(index) always sees latest set(index, value) at that index
+- All atomic methods have full visibility per element
+- No stale reads across threads for individual elements
+- Element changes are immediately visible to other threads
+- Each element has independent visibility
+
+Important Note on 64-bit Operations:
+- On 64-bit JVMs, long operations are atomic by default
+- On 32-bit JVMs, long operations may not be atomic without synchronization
+- AtomicLongArray guarantees atomicity regardless of JVM architecture
+- Provides consistent behavior across platforms
+
+LazySet vs Set:
+---------------
+What is lazySet()?
+- Sets element value without full memory barrier
+- Delayed visibility to other threads
+- Performance optimization
+- Useful when immediate visibility not required
+
+set() Behavior:
+- Full memory barrier
+- Immediate visibility to all threads
+- Happens-before relationship established
+- Slower but safer
+
+lazySet() Behavior:
+- No full memory barrier
+- Visibility delayed (eventually consistent)
+- No happens-before guarantee
+- Faster but less safe
+
+When to Use lazySet():
+- Setting statistics counters
+- Non-critical element updates
+- Performance-critical code where visibility delay acceptable
+- When you control all access patterns
+- For non-critical element updates
+
+When NOT to Use lazySet():
+- When immediate visibility required
+- When other threads depend on immediate element change
+- Critical state transitions
+- When correctness depends on visibility timing
+
+Performance Characteristics:
+----------------------------
+Lock-Free vs Lock-Based:
+- Lock-free: no thread blocking
+- Lock-based: threads can block waiting
+- AtomicLongArray: lock-free using CAS per element
+
+Contention Levels:
+- Low contention: excellent performance
+- Medium contention: good performance with retries
+- High contention: performance degrades (spin loops)
+- Contention per index, not whole array
+
+CAS Spin Loop:
+```
+int index = 0;
+while (!compareAndSet(index, expected, newValue)) {
+    expected = get(index);  // re-read current value
+    // retry
+}
+```
+
+Performance Comparison:
+- AtomicLongArray vs synchronized array: 2-10x faster (low contention)
+- AtomicLongArray vs regular array: thread-safe per element
+- Per-element operations are independent
+- Slightly slower than AtomicIntegerArray due to 64-bit operations
+
+When CAS Fails:
+- Under high contention on specific index, CAS can fail repeatedly
+- CPU wastes cycles in spin loops
+- Consider backoff strategies
+- Consider synchronized for very high contention on specific index
+
+64-bit Considerations:
+- On 64-bit JVMs: similar performance to AtomicIntegerArray
+- On 32-bit JVMs: may be slower due to 64-bit operation emulation
+- AtomicLongArray handles 64-bit atomicity correctly on all platforms
+- Use AtomicIntegerArray if 32-bit range is sufficient
+
+ABA Problem:
+-----------
+What is ABA Problem with Array Elements?
+- Thread A reads value 10 at index 0
+- Thread B changes index 0 to 20, then back to 10
+- Thread A's CAS succeeds even though value changed
+- Can cause issues if value semantics matter
+
+ABA Problem Example with Array Elements:
+- Initial: array[0] = 10
+- Thread1: reads 10 at index 0, pauses
+- Thread2: changes index 0 to 20, then back to 10
+- Thread1: CAS(10, 30) at index 0 succeeds
+- But 10 is different (was 20 in between)!
+
+When ABA is Not a Problem:
+- When only value identity matters
+- When value doesn't change between A and B
+- When using AtomicLongArray for simple counters
+- When ABA doesn't affect correctness
+
+When ABA is a Problem:
+- When value semantics matter
+- When value changes between A and B
+- When version tracking is important
+- When using for linked data structures
+
+Solutions to ABA:
+- Use version numbers in your data
+- Use AtomicStampedArray (custom implementation)
+- Use AtomicReferenceArray with versioned objects
+- Design algorithms to be ABA-safe
+
+Code Examples:
+--------------
+Example 1: Basic Array Operations
+```java
+AtomicLongArray array = new AtomicLongArray(5);
+
+// Set values
+array.set(0, 10L);
+array.set(1, 20L);
+array.set(2, 30L);
+
+// Get values
+System.out.println("Index 0: " + array.get(0));
+System.out.println("Index 1: " + array.get(1));
+System.out.println("Index 2: " + array.get(2));
+```
+
+Example 2: Get and Set
+```java
+AtomicLongArray array = new AtomicLongArray(5);
+array.set(0, 10L);
+
+long oldValue = array.getAndSet(0, 20L);
+// oldValue = 10, array[0] = 20
+
+oldValue = array.getAndSet(1, 30L);
+// oldValue = 0, array[1] = 30
+```
+
+Example 3: Compare-And-Set Pattern
+```java
+AtomicLongArray array = new AtomicLongArray(5);
+array.set(0, 10L);
+
+long current = array.get(0);
+long newValue = 20L;
+if (array.compareAndSet(0, current, newValue)) {
+    System.out.println("Index 0 updated");
+} else {
+    System.out.println("Index 0 update failed (concurrent modification)");
+}
+```
+
+Example 4: Increment/Decrement
+```java
+AtomicLongArray array = new AtomicLongArray(5);
+array.set(0, 10L);
+
+long newValue = array.incrementAndGet(0);
+// array[0] = 11, returns 11
+
+long oldValue = array.getAndIncrement(1);
+// array[1] = 1, returns 0
+
+newValue = array.decrementAndGet(0);
+// array[0] = 10, returns 10
+
+oldValue = array.getAndDecrement(1);
+// array[1] = 0, returns 1
+```
+
+Example 5: Add Delta
+```java
+AtomicLongArray array = new AtomicLongArray(5);
+array.set(0, 10L);
+
+long result = array.addAndGet(0, 5L);
+// array[0] = 15, returns 15
+
+long oldResult = array.getAndAdd(0, 10L);
+// array[0] = 25, returns 15
+```
+
+Example 6: Functional Update
+```java
+AtomicLongArray array = new AtomicLongArray(5);
+array.set(0, 10L);
+
+long result = array.updateAndGet(0, x -> x * 2);
+// array[0] = 20, returns 20
+
+long oldResult = array.getAndUpdate(0, x -> x + 5);
+// array[0] = 25, returns 20
+```
+
+Example 7: Per-Index Counter
+```java
+AtomicLongArray counters = new AtomicLongArray(10);
+
+// Thread 1 increments counter at index 0
+counters.incrementAndGet(0);
+
+// Thread 2 increments counter at index 1
+counters.incrementAndGet(1);
+
+// Thread 3 increments counter at index 0
+counters.incrementAndGet(0);
+
+System.out.println("Counter 0: " + counters.get(0));  // 2
+System.out.println("Counter 1: " + counters.get(1));  // 1
+```
+
+Example 8: Timestamp Tracking
+```java
+AtomicLongArray timestamps = new AtomicLongArray(5);
+
+long currentTime = System.currentTimeMillis();
+timestamps.set(0, currentTime);
+
+timestamps.set(1, System.currentTimeMillis());
+timestamps.set(2, System.currentTimeMillis());
+
+System.out.println("Timestamp 0: " + timestamps.get(0));
+System.out.println("Timestamp 1: " + timestamps.get(1));
+```
+
+Example 9: Sequence Numbers
+```java
+AtomicLongArray sequences = new AtomicLongArray(3);
+
+long seq1 = sequences.incrementAndGet(0);
+long seq2 = sequences.incrementAndGet(1);
+long seq3 = sequences.incrementAndGet(0);
+
+System.out.println("Sequence 0: " + seq1);
+System.out.println("Sequence 1: " + seq2);
+System.out.println("Sequence 0 again: " + seq3);
+```
+
+Example 10: Large Value Statistics
+```java
+AtomicLongArray stats = new AtomicLongArray(5);
+
+// Record large values
+stats.addAndGet(0, 1_000_000_000L);
+stats.addAndGet(1, 2_000_000_000L);
+stats.addAndGet(0, 500_000_000L);
+
+System.out.println("Stat 0: " + stats.get(0));  // 1,500,000,000
+System.out.println("Stat 1: " + stats.get(1));  // 2,000,000,000
+```
