@@ -37,4 +37,68 @@ public class AtomicLongArrayExample {
         System.out.println("\n--- Partitioned Large Counter ---");
         partitionedLargeCounter();
     }
+
+    private static void basicOperations() {
+        AtomicLongArray array = new AtomicLongArray(5);
+
+        array.set(0, 10L);
+        array.set(1, 20L);
+        array.set(2, 30L);
+
+        System.out.println("Index 0: " + array.get(0));
+        System.out.println("Index 1: " + array.get(1));
+        System.out.println("Index 2: " + array.get(2));
+        System.out.println("Array length: " + array.length());
+    }
+
+    private static void getAndSet() {
+        AtomicLongArray array = new AtomicLongArray(5);
+        array.set(0, 10L);
+
+        long oldValue = array.getAndSet(0, 20L);
+        System.out.println("getAndSet(0, 20) returned: " + oldValue);
+        System.out.println("Index 0: " + array.get(0));
+
+        oldValue = array.getAndSet(1, 30L);
+        System.out.println("getAndSet(1, 30) returned: " + oldValue);
+        System.out.println("Index 1: " + array.get(1));
+    }
+
+    private static void compareAndSet() {
+        AtomicLongArray array = new AtomicLongArray(5);
+        array.set(0, 10L);
+
+        boolean result = array.compareAndSet(0, 10L, 20L);
+        System.out.println("compareAndSet(0, 10, 20): " + result);
+        System.out.println("Index 0: " + array.get(0));
+
+        result = array.compareAndSet(0, 10L, 30L);
+        System.out.println("compareAndSet(0, 10, 30) again: " + result);
+        System.out.println("Index 0: " + array.get(0));
+
+        result = array.compareAndSet(0, 20L, 30L);
+        System.out.println("compareAndSet(0, 20, 30): " + result);
+        System.out.println("Index 0: " + array.get(0));
+    }
+
+    private static void incrementDecrement() {
+        AtomicLongArray array = new AtomicLongArray(5);
+        array.set(0, 10L);
+
+        long newValue = array.incrementAndGet(0);
+        System.out.println("incrementAndGet(0) returned: " + newValue);
+        System.out.println("Index 0: " + array.get(0));
+
+        long oldValue = array.getAndIncrement(1);
+        System.out.println("getAndIncrement(1) returned: " + oldValue);
+        System.out.println("Index 1: " + array.get(1));
+
+        newValue = array.decrementAndGet(0);
+        System.out.println("decrementAndGet(0) returned: " + newValue);
+        System.out.println("Index 0: " + array.get(0));
+
+        oldValue = array.getAndDecrement(1);
+        System.out.println("getAndDecrement(1) returned: " + oldValue);
+        System.out.println("Index 1: " + array.get(1));
+    }
 }
