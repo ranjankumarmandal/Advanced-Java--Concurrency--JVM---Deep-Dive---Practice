@@ -101,4 +101,65 @@ public class AtomicLongArrayExample {
         System.out.println("getAndDecrement(1) returned: " + oldValue);
         System.out.println("Index 1: " + array.get(1));
     }
+
+    private static void addDelta() {
+        AtomicLongArray array = new AtomicLongArray(5);
+        array.set(0, 10L);
+
+        long result = array.addAndGet(0, 5L);
+        System.out.println("addAndGet(0, 5) returned: " + result);
+        System.out.println("Index 0: " + array.get(0));
+
+        long oldResult = array.getAndAdd(0, 10L);
+        System.out.println("getAndAdd(0, 10) returned: " + oldResult);
+        System.out.println("Index 0: " + array.get(0));
+    }
+
+    private static void functionalUpdate() {
+        AtomicLongArray array = new AtomicLongArray(5);
+        array.set(0, 10L);
+
+        long result = array.updateAndGet(0, x -> x * 2);
+        System.out.println("updateAndGet(0, x*2) returned: " + result);
+        System.out.println("Index 0: " + array.get(0));
+
+        long oldResult = array.getAndUpdate(0, x -> x + 5);
+        System.out.println("getAndUpdate(0, x+5) returned: " + oldResult);
+        System.out.println("Index 0: " + array.get(0));
+    }
+
+    private static void lazySet() {
+        AtomicLongArray array = new AtomicLongArray(5);
+        array.set(0, 10L);
+
+        array.lazySet(0, 20L);
+        System.out.println("After lazySet(0, 20): " + array.get(0));
+
+        array.lazySet(1, 30L);
+        System.out.println("After lazySet(1, 30): " + array.get(1));
+    }
+
+    private static void perIndexCounter() {
+        AtomicLongArray counters = new AtomicLongArray(10);
+
+        counters.incrementAndGet(0);
+        counters.incrementAndGet(1);
+        counters.incrementAndGet(0);
+
+        System.out.println("Counter 0: " + counters.get(0));
+        System.out.println("Counter 1: " + counters.get(1));
+        System.out.println("Counter 2: " + counters.get(2));
+    }
+
+    private static void timestampTracking() {
+        AtomicLongArray timestamps = new AtomicLongArray(5);
+
+        timestamps.set(0, System.currentTimeMillis());
+        timestamps.set(1, System.currentTimeMillis());
+        timestamps.set(2, System.currentTimeMillis());
+
+        System.out.println("Timestamp 0: " + timestamps.get(0));
+        System.out.println("Timestamp 1: " + timestamps.get(1));
+        System.out.println("Timestamp 2: " + timestamps.get(2));
+    }
 }
