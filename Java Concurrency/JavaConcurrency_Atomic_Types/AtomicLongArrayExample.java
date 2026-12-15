@@ -162,4 +162,137 @@ public class AtomicLongArrayExample {
         System.out.println("Timestamp 1: " + timestamps.get(1));
         System.out.println("Timestamp 2: " + timestamps.get(2));
     }
+
+    private static void sequenceNumbers() {
+        AtomicLongArray sequences = new AtomicLongArray(3);
+
+        long seq1 = sequences.incrementAndGet(0);
+        long seq2 = sequences.incrementAndGet(1);
+        long seq3 = sequences.incrementAndGet(0);
+
+        System.out.println("Sequence 0: " + seq1);
+        System.out.println("Sequence 1: " + seq2);
+        System.out.println("Sequence 0 again: " + seq3);
+    }
+
+    private static void largeValueStatistics() {
+        AtomicLongArray stats = new AtomicLongArray(5);
+
+        stats.addAndGet(0, 1_000_000_000L);
+        stats.addAndGet(1, 2_000_000_000L);
+        stats.addAndGet(0, 500_000_000L);
+
+        System.out.println("Stat 0: " + stats.get(0));
+        System.out.println("Stat 1: " + stats.get(1));
+    }
+
+    private static void concurrentAccess() throws InterruptedException {
+        AtomicLongArray array = new AtomicLongArray(5);
+        AtomicInteger successCount = new AtomicInteger(0);
+
+        ExecutorService executor = Executors.newFixedThreadPool(10);
+
+        for (int i = 0; i < 10; i++) {
+            executor.submit(() -> {
+                if (array.compareAndSet(0, 0L, 1L)) {
+                    successCount.incrementAndGet();
+                    System.out.println("Thread succeeded in updating index 0");
+                } else {
+                    System.out.println("Thread failed to update index 0");
+                }
+            });
+        }
+
+        executor.shutdown();
+        executor.awaitTermination(2, TimeUnit.SECONDS);
+
+        System.out.println("Successful updates: " + successCount.get());
+        System.out.println("Index 0 value: " + array.get(0));
+    }
+
+    private static void backoffUpdate() throws InterruptedException {
+        AtomicLongArray array = new AtomicLongArray(5);
+        AtomicInteger acquiredCount = new AtomicInteger(0);
+        AtomicInteger contentionCount = new AtomicInteger(0);
+
+        ExecutorService executor = Executors.newFixedThreadPool(5);
+
+        for (int i = 0; i < 5; i++) {
+            final int threadId = i;
+            executor.submit(() -> {
+                int attempts = 0;
+                long current = array.get(0);
+                while (true) {
+                    if (array.compareAndSet(0, current, threadId)) {
+                        acquiredCount.incrementAndGet();
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        } finally {
+                            array.set(0, 0L);
+                        }
+                        break;
+                    }
+                    attempts++;
+                    current = array.get(0);
+                    contentionCount.incrementAndGet();
+                    if (attempts < 3) {
+                        Thread.yield();
+                    } else {
+                        LockSupport.parkNanos(1000000);
+                    }
+                }
+            });
+        }
+
+        executor.shutdown();
+        executor.awaitTermination(5, TimeUnit.SECONDS);
+
+        System.out.println("Successful acquisitions: " + acquiredCount.get());
+        System.out.println("Contention events: " + contentionCount.get());
+    }
+
+    private static void partitionedLargeCounter() throws InterruptedException {
+        class PartitionedLargeCounter {
+            private final AtomicLongArray partitions;
+            private final int numPartitions;
+
+            PartitionedLargeCounter(int numPartitions) {
+                this.numPartitions = numPartitions;
+                this.partitions = new AtomicLongArray(numPartitions);
+            }
+
+            void increment(long amount) {
+                int partition = ThreadLocalRandom.current().nextInt(numPartitions);
+                partitions.addAndGet(partition, amount);
+            }
+
+            long sum() {
+                long total = 0;
+                for (int i = 0; i < numPartitions; i++) {
+                    total += partitions.get(i);
+                }
+                return total;
+            }
+        }
+
+        PartitionedLargeCounter counter = new PartitionedLargeCounter(4);
+        AtomicInteger totalIncrements = new AtomicInteger(0);
+
+        ExecutorService executor = Executors.newFixedThreadPool(10);
+
+        for (int i = 0; i < 100; i++) {
+            executor.submit(() -> {
+                counter.increment(1_000_000L);
+                totalIncrements.incrementAndGet();
+            });
+        }
+
+        executor.shutdown();
+        executor.awaitTermination(2, TimeUnit.SECONDS);
+
+        System.out.println("Total increments: " + totalIncrements.get());
+        System.out.println("Partitioned sum: " + counter.sum());
+    }
 }
