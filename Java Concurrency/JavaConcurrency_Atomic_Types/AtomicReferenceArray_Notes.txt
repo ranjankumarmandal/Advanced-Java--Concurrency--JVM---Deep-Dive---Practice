@@ -399,3 +399,407 @@ if (value == null) {
 
 System.out.println("Cached value: " + cache.get(0));
 ```
+
+Common Patterns:
+---------------
+1. Per-Index Object Holder Pattern
+   - Use AtomicReferenceArray for multiple independent object holders
+   - Each index represents a different object
+   - Thread-safe per-index operations
+   - Simple and efficient
+
+2. Cache Pattern
+   - Use AtomicReferenceArray for per-index caches
+   - Each index represents a cache entry
+   - Lazy initialization with compareAndSet
+   - Thread-safe cache operations
+
+3. Compare-And-Set for Conditional Update
+   - Read current reference at index
+   - Compute new reference
+   - Update only if unchanged
+   - Handle CAS failure
+
+4. Functional Update Pattern
+   - Use updateAndGet() for transformations
+   - Apply function atomically
+   - Clean and concise
+   - Function must be side-effect free
+
+5. Immutable Object Update Pattern
+   - Store immutable objects
+   - Create new instance for updates
+   - Use CAS for atomic replacement
+   - Thread-safe state transitions
+
+6. Object Pool Pattern
+   - Use AtomicReferenceArray for object pool
+   - Each index holds a resource
+   - Atomic acquire/release operations
+   - Thread-safe resource management
+
+7. Null Sentinel Pattern
+   - Use null to indicate empty/uninitialized
+   - Check for null before use
+   - Initialize with compareAndSet
+   - Simple and effective
+
+Advanced Usage:
+---------------
+compareAndSet() for Conditional Updates:
+- Ensures update only if reference unchanged
+- Common pattern for optimistic locking
+- Thread-safe without locks
+- Returns true if operation succeeded
+- Uses reference equality (==)
+
+getAndUpdate() for Transformations:
+- Applies function, returns old reference
+- Useful when you need previous reference
+- Function must be side-effect free
+- Atomic transformation
+
+updateAndGet() for Transformations:
+- Applies function, returns new reference
+- Useful when you need updated reference
+- Function must be side-effect free
+- Atomic transformation
+
+Per-Index State Management:
+```java
+AtomicReferenceArray<State> states = new AtomicReferenceArray<>(5);
+
+public void setState(int index, State newState) {
+    while (true) {
+        State current = states.get(index);
+        if (states.compareAndSet(index, current, newState)) {
+            break;
+        }
+    }
+}
+```
+
+Immutable Object Pattern:
+```java
+AtomicReferenceArray<ImmutableState> array = new AtomicReferenceArray<>(5);
+
+public void updateState(int index) {
+    while (true) {
+        ImmutableState current = array.get(index);
+        ImmutableState newState = current.withNewValue();
+        if (array.compareAndSet(index, current, newState)) {
+            break;
+        }
+    }
+}
+```
+
+Common Pitfalls:
+----------------
+1. Check-Then-Act Race Condition
+   WRONG:
+   ```java
+   if (array.get(0) == null) {
+       // Another thread might change here
+       array.set(0, new Object());
+   }
+   ```
+   RIGHT:
+   ```java
+   array.compareAndSet(0, null, new Object());
+   ```
+
+2. Ignoring CAS Return Value
+   - Always check return value
+   - Don't assume compareAndSet will succeed
+   - Handle failure appropriately
+
+3. Using lazySet() Incorrectly
+   - Don't use when immediate visibility needed
+   - Can cause subtle bugs
+   - Understand visibility implications
+
+4. Assuming Whole-Array Atomicity
+   - AtomicReferenceArray only atomically updates individual elements
+   - Does NOT make whole array operations atomic
+   - Each element independent
+
+5. Index Out of Bounds
+   - Always check array length
+   - IndexOutOfBoundsException if invalid index
+   - Validate indices before access
+
+6. ABA Problem with References
+   - Can cause issues with mutable objects
+   - Use immutable objects to avoid
+   - Understand when ABA matters
+
+7. Contention on Single Index
+   - High contention on one index degrades performance
+   - Consider spreading operations across indices
+   - Use backoff strategies
+
+8. Mutable Object State
+   - Object internals need separate thread-safety
+   - AtomicReferenceArray only guarantees reference visibility
+   - Use immutable objects for simplicity
+
+9. Reference Equality vs Object Equality
+   - CAS uses reference equality (==)
+   - Not object equality (equals())
+   - Understand the difference
+
+Real-World Use Cases:
+---------------------
+1. Per-Thread Object Holder
+   ```java
+   public class ThreadObjectHolder {
+       private final AtomicReferenceArray<Object> holders;
+
+       public ThreadObjectHolder(int numThreads) {
+           this.holders = new AtomicReferenceArray<>(numThreads);
+       }
+
+       public void setObject(int threadId, Object obj) {
+           holders.set(threadId, obj);
+       }
+
+       public Object getObject(int threadId) {
+           return holders.get(threadId);
+       }
+   }
+   ```
+
+2. Cache per Key
+   ```java
+   public class Cache {
+       private final AtomicReferenceArray<String> cache;
+
+       public Cache(int numKeys) {
+           this.cache = new AtomicReferenceArray<>(numKeys);
+       }
+
+       public String get(int key) {
+           String value = cache.get(key);
+           if (value == null) {
+               value = loadFromDatabase(key);
+               cache.compareAndSet(key, null, value);
+           }
+           return value;
+       }
+   }
+   ```
+
+3. Object Pool
+   ```java
+   public class ResourcePool {
+       private final AtomicReferenceArray<Resource> pool;
+
+       public ResourcePool(int poolSize) {
+           this.pool = new AtomicReferenceArray<>(poolSize);
+           for (int i = 0; i < poolSize; i++) {
+               pool.set(i, new Resource());
+           }
+       }
+
+       public Resource acquire(int resourceId) {
+           return pool.getAndSet(resourceId, null);
+       }
+
+       public void release(int resourceId, Resource resource) {
+           pool.set(resourceId, resource);
+       }
+   }
+   ```
+
+4. State Machine per Index
+   ```java
+   public class IndexedStateMachines {
+       private final AtomicReferenceArray<State> states;
+
+       public IndexedStateMachines(int numMachines) {
+           this.states = new AtomicReferenceArray<>(numMachines);
+       }
+
+       public boolean transition(int index, State fromState, State toState) {
+           return states.compareAndSet(index, fromState, toState);
+       }
+
+       public State getState(int index) {
+           return states.get(index);
+       }
+   }
+   ```
+
+5. Configuration per Index
+   ```java
+   public class ConfigManager {
+       private final AtomicReferenceArray<Config> configs;
+
+       public ConfigManager(int numConfigs) {
+           this.configs = new AtomicReferenceArray<>(numConfigs);
+       }
+
+       public void updateConfig(int index, Config newConfig) {
+           while (true) {
+               Config current = configs.get(index);
+               if (configs.compareAndSet(index, current, newConfig)) {
+                   break;
+               }
+           }
+       }
+
+       public Config getConfig(int index) {
+           return configs.get(index);
+       }
+   }
+   ```
+
+6. Event Queue per Thread
+   ```java
+   public class EventQueues {
+       private final AtomicReferenceArray<Queue<Event>> queues;
+
+       public EventQueues(int numThreads) {
+           this.queues = new AtomicReferenceArray<>(numThreads);
+           for (int i = 0; i < numThreads; i++) {
+               queues.set(i, new ConcurrentLinkedQueue<>());
+           }
+       }
+
+       public void addEvent(int threadId, Event event) {
+           queues.get(threadId).add(event);
+       }
+
+       public Queue<Event> getQueue(int threadId) {
+           return queues.get(threadId);
+       }
+   }
+   ```
+
+Best Practices:
+---------------
+1. Use Immutable Objects
+   - Prefer immutable objects stored in array
+   - Avoids ABA problem
+   - Simplifies thread-safety
+   - Easier to reason about
+
+2. Use for Per-Index Operations
+   - Each index represents independent state
+   - Thread-safe per-index access
+   - Simple and efficient
+
+3. Prefer compareAndSet() for Conditional Updates
+   - Ensures atomicity
+   - Returns success/failure
+   - Thread-safe without locks
+   - Handle CAS failure
+
+4. Use lazySet() When Appropriate
+   - When immediate visibility not required
+   - Performance-critical code
+   - Non-critical updates
+   - Understand trade-offs
+
+5. Validate Indices
+   - Always check array length
+   - Validate before access
+   - Handle out of bounds
+
+6. Handle ABA Problem
+   - Understand when ABA matters
+   - Use immutable objects (preferred)
+   - Use version tracking if needed
+   - Design algorithms to be ABA-safe
+
+7. Ensure Object Thread-Safety
+   - Object internals need separate thread-safety
+   - Use immutable objects for simplicity
+   - Document thread-safety guarantees
+
+8. Document Intent
+   - Comment on thread-safety guarantees
+   - Document per-index semantics
+   - Explain visibility requirements
+
+9. Test Thoroughly
+   - Unit tests for correctness
+   - Concurrency tests for thread-safety
+   - Test edge cases
+   - Test with multiple indices
+
+10. Monitor in Production
+    - Track CAS failure rates
+    - Monitor contention per index
+    - Profile under load
+
+================================================================================
+PART 2: ADVANCED TOPICS
+================================================================================
+
+Performance Tuning:
+-------------------
+1. Contention Reduction Strategies
+   - Spread operations across multiple indices
+   - Use thread-local indices when possible
+   - Reduce frequency of updates to same index
+   - Batch operations
+   - Use lazySet() for non-critical updates
+
+2. Backoff Strategies
+   ```java
+   public void updateWithBackoff(AtomicReferenceArray<E> array, int index, E newValue) {
+       int attempts = 0;
+       E current = array.get(index);
+       while (true) {
+           if (array.compareAndSet(index, current, newValue)) {
+               break;
+           }
+           attempts++;
+           current = array.get(index);
+           if (attempts < 5) {
+               Thread.yield();
+           } else if (attempts < 10) {
+               LockSupport.parkNanos(1000);
+           } else {
+               LockSupport.parkNanos(10000);
+           }
+       }
+   }
+   ```
+
+3. Index Striding
+   - Use stride pattern to reduce contention
+   - Thread i uses index i % stride
+   - Spreads access across array
+   - Reduces hot-spot contention
+
+4. Cache Line Padding
+   - AtomicReferenceArray elements are naturally spaced
+   - No additional padding needed
+   - JVM handles cache line alignment
+
+5. Read-Write Optimization
+   - Use regular array for read-heavy scenarios
+   - Use AtomicReferenceArray for write-heavy scenarios
+   - Consider copy-on-write for mixed workloads
+   - Profile to determine best approach
+
+6. Object Allocation Considerations
+   - Frequent object allocation can impact performance
+   - Consider object pooling
+   - Reuse objects when possible
+   - Use immutable objects to simplify
+
+Comparison with Other Mechanisms:
+---------------------------------
+AtomicReferenceArray vs Synchronized Array:
+- AtomicReferenceArray: lock-free, non-blocking per element
+- Synchronized array: can block threads
+- AtomicReferenceArray: better performance under low contention
+- Synchronized array: better under high contention
+- AtomicReferenceArray: no fairness guarantees
+- Synchronized array: provides fairness
+- AtomicReferenceArray: simpler for single element operations
+- Synchronized array: better for complex operations
