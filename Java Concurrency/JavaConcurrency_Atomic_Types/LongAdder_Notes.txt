@@ -1,0 +1,96 @@
+LongAdder - Short Notes
+
+What is LongAdder?
+- High-performance counter for long values
+- Part of java.util.concurrent.atomic package (Java 8+)
+- Designed for high-contention scenarios
+- Uses striped counters internally for better performance
+- Lock-free using CAS mechanism
+- Better performance than AtomicLong under high contention
+- Provides sum() to get total value (not atomic)
+- Can be reset with reset()
+
+Key Methods:
+- increment() - Increment by 1
+- decrement() - Decrement by 1
+- add(long x) - Add a value
+- sum() - Return the current sum (not atomic)
+- sumThenReset() - Return sum and reset to zero
+- reset() - Reset to zero
+
+Why Use LongAdder?
+- Better performance than AtomicLong under high contention
+- Uses multiple cells to reduce contention
+- Lock-free algorithm
+- No thread blocking
+- Simple API for high-performance counting
+- Ideal for statistics collection
+- Excellent for high-frequency updates
+
+When to Use LongAdder:
+- High-contention counters
+- High-frequency statistics collection
+- When exact current value not always needed
+- Performance-critical counting scenarios
+- Multiple threads updating same counter frequently
+- When you can tolerate slight delay in getting total
+- When you need sum() periodically, not per-operation
+
+Benefits vs AtomicLong:
+- Better performance under high contention (2-10x faster)
+- Uses striped counters to reduce hot-spot contention
+- Lock-free, non-blocking
+- No thread blocking
+- Better cache performance under contention
+- Scales well with many threads
+
+Limitations:
+- sum() is not atomic
+- sum() may not reflect concurrent updates
+- Higher memory usage (multiple cells)
+- Cannot get exact current value atomically
+- Not suitable when you need exact per-operation value
+- Cannot use compareAndSet
+- Cannot use getAndSet
+- No direct access to current value
+
+When NOT to Use:
+- When you need exact current value atomically
+- When you need compareAndSet operations
+- When you need getAndSet operations
+- When you need per-operation exact value
+- When memory is constrained
+- When contention is low (AtomicLong is simpler)
+- When you need conditional updates
+
+================================================================================
+PART 1: CORE CONCEPTS
+================================================================================
+
+Striped Counter Design:
+-----------------------
+How LongAdder Works:
+1. Maintains base value + array of cells
+2. Each thread randomly selects a cell to update
+3. Updates use CAS on individual cells
+4. Reduces contention by spreading across cells
+5. sum() adds base + all cells
+
+Cell Selection:
+- Threads randomly select cells
+- Reduces hot-spot contention
+- Each cell is independent
+- CAS operations on individual cells
+- Better cache locality
+
+Base Value:
+- Holds initial value
+- Used when no contention
+- Simplifies low-contention case
+- Part of sum calculation
+
+Cell Array:
+- Dynamic sizing based on contention
+- Grows as needed
+- Power-of-two sized
+- Each cell is a volatile long
