@@ -94,3 +94,201 @@ Cell Array:
 - Grows as needed
 - Power-of-two sized
 - Each cell is a volatile long
+
+Performance Characteristics:
+----------------------------
+Low Contention:
+- Similar performance to AtomicLong
+- Uses base value only
+- Minimal overhead
+
+Medium Contention:
+- Better performance than AtomicLong
+- Uses multiple cells
+- Reduced contention per cell
+
+High Contention:
+- Significantly better than AtomicLong
+- Many cells spread updates
+- Excellent scalability
+- 2-10x faster than AtomicLong
+
+Memory Overhead:
+- Base value + cell array
+- Cell array grows with contention
+- More memory than AtomicLong
+- Trade-off: memory for performance
+
+sum() Characteristics:
+-----------------------
+Not Atomic:
+- sum() is not atomic
+- May not reflect concurrent updates
+- Snapshot of value at time of call
+- Updates may occur during sum calculation
+
+Consistency:
+- Eventually consistent
+- Reflects all completed updates
+- May miss in-flight updates
+- Good for periodic statistics
+
+When to Call sum():
+- Periodic statistics collection
+- When exact per-operation value not needed
+- At end of operation
+- For reporting/metrics
+
+When NOT to Call sum():
+- In tight loops (performance overhead)
+- When you need exact atomic value
+- For per-operation decisions
+- When you need conditional updates
+
+Code Examples:
+--------------
+Example 1: Basic Counter
+```java
+LongAdder counter = new LongAdder();
+
+counter.increment();
+counter.increment();
+counter.increment();
+
+System.out.println("Count: " + counter.sum());  // 3
+```
+
+Example 2: Add Value
+```java
+LongAdder counter = new LongAdder();
+
+counter.add(10);
+counter.add(20);
+counter.add(30);
+
+System.out.println("Count: " + counter.sum());  // 60
+```
+
+Example 3: Decrement
+```java
+LongAdder counter = new LongAdder();
+counter.add(100);
+
+counter.decrement();
+counter.decrement();
+
+System.out.println("Count: " + counter.sum());  // 98
+```
+
+Example 4: Reset
+```java
+LongAdder counter = new LongAdder();
+counter.add(100);
+
+System.out.println("Before reset: " + counter.sum());  // 100
+counter.reset();
+System.out.println("After reset: " + counter.sum());    // 0
+```
+
+Example 5: Sum Then Reset
+```java
+LongAdder counter = new LongAdder();
+counter.add(100);
+
+long total = counter.sumThenReset();
+System.out.println("Total: " + total);              // 100
+System.out.println("After sumThenReset: " + counter.sum());  // 0
+```
+
+Example 6: Multithreaded Counter
+```java
+LongAdder counter = new LongAdder();
+
+ExecutorService executor = Executors.newFixedThreadPool(10);
+for (int i = 0; i < 1000; i++) {
+    executor.submit(counter::increment);
+}
+
+executor.shutdown();
+executor.awaitTermination(5, TimeUnit.SECONDS);
+
+System.out.println("Count: " + counter.sum());  // 1000
+```
+
+Example 7: Statistics Collection
+```java
+class Metrics {
+    private final LongAdder requestCount = new LongAdder();
+    private final LongAdder errorCount = new LongAdder();
+    private final LongAdder responseTime = new LongAdder();
+
+    void recordRequest(long time) {
+        requestCount.increment();
+        responseTime.add(time);
+    }
+
+    void recordError() {
+        errorCount.increment();
+    }
+
+    void report() {
+        System.out.println("Requests: " + requestCount.sum());
+        System.out.println("Errors: " + errorCount.sum());
+        System.out.println("Avg response time: " + (responseTime.sum() / requestCount.sum()));
+    }
+}
+```
+
+Example 8: Event Counter
+```java
+class EventCounter {
+    private final LongAdder[] counters;
+
+    EventCounter(int numEventTypes) {
+        this.counters = new LongAdder[numEventTypes];
+        for (int i = 0; i < numEventTypes; i++) {
+            counters[i] = new LongAdder();
+        }
+    }
+
+    void recordEvent(int eventType) {
+        counters[eventType].increment();
+    }
+
+    long getCount(int eventType) {
+        return counters[eventType].sum();
+    }
+}
+```
+
+Common Patterns:
+---------------
+1. High-Performance Counter Pattern
+   - Use LongAdder for high-contention counters
+   - Multiple threads increment frequently
+   - Call sum() periodically for total
+   - Excellent performance under load
+
+2. Statistics Collection Pattern
+   - Use LongAdder for metrics collection
+   - Multiple LongAdders for different metrics
+   - Increment on each event
+   - Report periodically using sum()
+
+3. Event Counter Pattern
+   - Use array of LongAdders for event types
+   - Each event type has its own counter
+   - Thread-safe per-event counting
+   - High-performance event tracking
+
+4. Bucket Pattern
+   - Use LongAdder for histogram buckets
+   - Each bucket is a LongAdder
+   - Increment appropriate bucket
+   - Sum for histogram data
+
+5. Rate Limiting Pattern
+   - Use LongAdder for rate tracking
+   - Increment on each request
+   - Periodically check sum() for rate
+   - Reset periodically
