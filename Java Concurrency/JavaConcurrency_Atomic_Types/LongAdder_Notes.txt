@@ -292,3 +292,126 @@ Common Patterns:
    - Increment on each request
    - Periodically check sum() for rate
    - Reset periodically
+
+Advanced Usage:
+---------------
+Periodic Reporting:
+```java
+class PeriodicReporter {
+    private final LongAdder counter = new LongAdder();
+
+    void increment() {
+        counter.increment();
+    }
+
+    void reportAndReset() {
+        long count = counter.sumThenReset();
+        System.out.println("Events in period: " + count);
+    }
+}
+```
+
+Multiple Metrics:
+```java
+class MetricsCollector {
+    private final LongAdder totalRequests = new LongAdder();
+    private final LongAdder successRequests = new LongAdder();
+    private final LongAdder failedRequests = new LongAdder();
+    private final LongAdder totalResponseTime = new LongAdder();
+
+    void recordRequest(long responseTime, boolean success) {
+        totalRequests.increment();
+        totalResponseTime.add(responseTime);
+        if (success) {
+            successRequests.increment();
+        } else {
+            failedRequests.increment();
+        }
+    }
+
+    void report() {
+        System.out.println("Total: " + totalRequests.sum());
+        System.out.println("Success: " + successRequests.sum());
+        System.out.println("Failed: " + failedRequests.sum());
+        System.out.println("Avg time: " + (totalResponseTime.sum() / totalRequests.sum()));
+    }
+}
+```
+
+Common Pitfalls:
+----------------
+1. Assuming sum() is Atomic
+   WRONG:
+   ```java
+   if (counter.sum() == 0) {
+       // Another thread might increment here
+       doSomething();
+   }
+   ```
+   RIGHT: Use AtomicLong if you need atomic checks
+
+2. Using sum() in Tight Loops
+   - sum() has overhead
+   - Don't call in tight loops
+   - Cache result if needed
+   - Call periodically instead
+
+3. Ignoring Memory Overhead
+   - LongAdder uses more memory than AtomicLong
+   - Cell array grows with contention
+   - Consider memory constraints
+   - Use AtomicLong if memory is tight
+
+4. Using When Low Contention
+   - LongAdder has overhead
+   - AtomicLong is simpler for low contention
+   - Use LongAdder only when needed
+   - Profile to determine best choice
+
+5. Expecting Exact Value
+   - sum() is not atomic
+   - May miss in-flight updates
+   - Eventually consistent
+   - Use AtomicLong for exact values
+
+6. Using for Conditional Updates
+   - LongAdder doesn't support compareAndSet
+   - Cannot do conditional updates
+   - Use AtomicLong for conditional logic
+   - LongAdder is for counting only
+
+Real-World Use Cases:
+---------------------
+1. Request Counter
+   ```java
+   public class RequestCounter {
+       private final LongAdder requestCount = new LongAdder();
+
+       public void recordRequest() {
+           requestCount.increment();
+       }
+
+       public long getRequestCount() {
+           return requestCount.sum();
+       }
+
+       public void reset() {
+           requestCount.reset();
+       }
+   }
+   ```
+
+2. Error Counter
+   ```java
+   public class ErrorCounter {
+       private final LongAdder errorCount = new LongAdder();
+
+       public void recordError() {
+           errorCount.increment();
+       }
+
+       public long getErrorCount() {
+           return errorCount.sum();
+       }
+   }
+   ```
